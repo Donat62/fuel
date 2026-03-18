@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FuelMap</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<style>
+:root {
+  --bg:#0a0c10; --bg2:#111318; --bg3:#181b22; --card:#14171f; --border:#252a35;
+  --accent:#00e5a0; --accent2:#00b87a; --glow:rgba(0,229,160,0.15);
+  --red:#ff4757; --blue:#3d9df3; --text:#e8eaf0; --t2:#8a90a0; --t3:#555c6e;
+  --shell:#ffd32a; --mol:#00c853; --omv:#3d9df3; --avia:#ff6b35; --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;overflow-x:hidden;min-height:100vh}
+
+/* HEADER */
+header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 16px;height:56px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:2000}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.1rem;flex-shrink:0}
+.logo-icon{width:28px;height:28px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 0 12px var(--glow)}
+.logo em{color:var(--accent);font-style:normal}
+.search-wrap{flex:1;max-width:400px;position:relative}
+.search-wrap input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:9px;color:var(--text);padding:7px 36px 7px 12px;font-family:'Syne',sans-serif;font-size:.85rem;outline:none;transition:border-color .2s}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-wrap input::placeholder{color:var(--t3)}
+.search-btn{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--t2);cursor:pointer;font-size:1rem;padding:2px;transition:color .2s}
+.search-btn:hover{color:var(--accent)}
+.search-suggestions{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--card);border:1px solid var(--border);border-radius:9px;z-index:3000;overflow:hidden;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.search-suggestions.show{display:block}
+.sug-item{padding:9px 13px;font-size:.85rem;cursor:pointer;transition:background .15s;display:flex;align-items:center;gap:8px}
+.sug-item:hover{background:var(--bg3);color:var(--accent)}
+.price-ticker{display:flex;align-items:center;gap:6px;font-family:'Space Mono',monospace;font-size:.72rem;flex-shrink:0;margin-left:auto}
+.tick-item{display:flex;align-items:center;gap:3px;padding:3px 7px;border-radius:5px;background:var(--bg3);border:1px solid var(--border)}
+.tick-up{color:var(--red)}
+.tick-down{color:var(--accent)}
+.tick-flat{color:var(--t2)}
+nav{display:flex;gap:3px;flex-shrink:0}
+nav button{background:transparent;border:1px solid transparent;color:var(--t2);padding:6px 10px;border-radius:8px;font-family:'Syne',sans-serif;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .2s}
+nav button:hover{background:var(--bg3);border-color:var(--border);color:var(--text)}
+nav button.active{color:var(--accent);border-color:var(--accent);background:var(--glow)}
+
+/* TABS */
+.tab{display:none}.tab.on{display:block}
+main{max-width:1200px;margin:0 auto;padding:16px 14px}
+.stitle{font-size:.62rem;font-family:'Space Mono',monospace;color:var(--accent);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.5);margin-bottom:16px}
+.card-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:.9rem;gap:8px;flex-wrap:wrap}
+
+/* MAP */
+#map-wrap{position:relative}
+#map{height:520px;width:100%;background:#1a1e28;display:block}
+#map-ov{position:absolute;inset:0;z-index:1000;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--t2);font-size:.9rem}
+#map-ov.hide{display:none}
+.spin{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.map-bar{padding:9px 14px;background:var(--bg3);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.legend{display:flex;gap:10px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:4px;font-size:.7rem;color:var(--t2);font-family:'Space Mono',monospace}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* FILTER BAR */
+.filter-bar{padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.filter-label{font-family:'Space Mono',monospace;font-size:.62rem;color:var(--t3);letter-spacing:1px;text-transform:uppercase}
+.chip{padding:4px 10px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--t2);font-family:'Syne',sans-serif;font-size:.75rem;font-weight:600;cursor:pointer;transition:all .2s}
+.chip:hover{border-color:var(--t2);color:var(--text)}
+.chip.on{border-color:var(--accent);background:var(--glow);color:var(--accent)}
+.price-range{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--t2)}
+.price-range input{width:70px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 8px;font-size:.78rem;outline:none;font-family:'Space Mono',monospace}
+.price-range input:focus{border-color:var(--accent)}
+
+/* BUTTONS */
+.btn{padding:6px 13px;border-radius:8px;border:none;font-family:'Syne',sans-serif;font-weight:600;font-size:.78rem;cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:5px;text-decoration:none}
+.btn:hover{transform:translateY(-1px)}
+.p{background:var(--accent);color:#000}.p:hover{background:var(--accent2);box-shadow:0 4px 14px rgba(0,229,160,.3)}
+.f{background:var(--bg3);border:1px solid var(--border);color:var(--text)}.f:hover{border-color:var(--accent);color:var(--accent)}
+.n{background:rgba(61,157,243,.12);border:1px solid rgba(61,157,243,.3);color:var(--blue)}.n:hover{background:rgba(61,157,243,.22)}
+.fav-btn{background:none;border:none;font-size:1rem;cursor:pointer;padding:2px;transition:transform .2s;line-height:1}
+.fav-btn:hover{transform:scale(1.3)}
+.sm{padding:4px 9px;font-size:.72rem}
+
+/* BADGE */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;font-family:'Space Mono',monospace;font-size:.65rem;font-weight:700}
+.bs{background:rgba(255,211,42,.15);color:var(--shell);border:1px solid rgba(255,211,42,.3)}
+.bm{background:rgba(0,200,83,.12);color:var(--mol);border:1px solid rgba(0,200,83,.3)}
+.bo{background:rgba(61,157,243,.12);color:var(--blue);border:1px solid rgba(61,157,243,.3)}
+.ba{background:rgba(255,107,53,.12);color:var(--avia);border:1px solid rgba(255,107,53,.3)}
+.bx{background:rgba(138,144,160,.1);color:var(--t2);border:1px solid var(--border)}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-family:'Space Mono',monospace;font-size:.6rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);padding:8px 13px;text-align:left;background:var(--bg3);border-bottom:1px solid var(--border)}
+.tbl td{padding:10px 13px;border-bottom:1px solid var(--border);font-size:.84rem;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:rgba(255,255,255,.018)}
+.tbl tr.best td{background:rgba(0,229,160,.04)}
+.tbl tr.best .pr{color:var(--accent);font-weight:700}
+.tbl tr.fav-row td{background:rgba(255,211,42,.03)}
+.tag{background:var(--accent);color:#000;font-size:.56rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-left:4px;font-family:'Space Mono',monospace}
+.fav-tag{background:rgba(255,211,42,.2);color:var(--shell);font-size:.56rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-left:4px;font-family:'Space Mono',monospace;border:1px solid rgba(255,211,42,.3)}
+.pr{font-family:'Space Mono',monospace;font-weight:700;font-size:.95rem;white-space:nowrap;transition:color .4s}
+.pr.flash-up{color:var(--red)!important}
+.pr.flash-down{color:var(--accent)!important}
+.pu{font-size:.6rem;color:var(--t3);font-weight:400}
+.addr-sub{font-size:.7rem;color:var(--t3);margin-top:2px}
+.acts{display:flex;gap:4px;align-items:center}
+.price-delta{font-size:.65rem;font-family:'Space Mono',monospace;margin-left:4px}
+.delta-up{color:var(--red)}
+.delta-down{color:var(--accent)}
+
+/* FAVORITES SECTION */
+.fav-section{padding:14px}
+.fav-empty{text-align:center;padding:20px;color:var(--t3);font-size:.82rem}
+.fav-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.fav-card{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;transition:border-color .2s;position:relative}
+.fav-card:hover{border-color:var(--accent)}
+.fav-card-name{font-weight:700;font-size:.88rem}
+.fav-card-addr{font-size:.72rem;color:var(--t3)}
+.fav-card-price{font-family:'Space Mono',monospace;font-size:1.1rem;font-weight:700;color:var(--accent)}
+.fav-card-del{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--t3);cursor:pointer;font-size:.85rem;transition:color .2s}
+.fav-card-del:hover{color:var(--red)}
+.fav-card-nav{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;color:var(--blue);text-decoration:none;font-weight:600;margin-top:2px}
+.fav-card-nav:hover{text-decoration:underline}
+
+/* ALERT SECTION */
+.alert-section{padding:14px;display:flex;flex-direction:column;gap:10px}
+.alert-row{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.alert-info{flex:1}
+.alert-name{font-weight:600;font-size:.86rem}
+.alert-thresh{font-family:'Space Mono',monospace;font-size:.75rem;color:var(--t3)}
+.alert-status{font-family:'Space Mono',monospace;font-size:.78rem}
+.alert-active{color:var(--accent)}
+.alert-inactive{color:var(--t3)}
+.alert-form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;padding:14px;background:var(--bg3);border-top:1px solid var(--border)}
+.af label{font-family:'Space Mono',monospace;font-size:.6rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);display:block;margin-bottom:5px}
+
+/* LOG */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px}
+.stat{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
+.stat-l{font-family:'Space Mono',monospace;font-size:.56rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);margin-bottom:4px}
+.stat-v{font-family:'Space Mono',monospace;font-size:1.1rem;font-weight:700;color:var(--accent)}
+.log-list{padding:0 14px 14px;display:flex;flex-direction:column;gap:7px;max-height:360px;overflow-y:auto}
+.log-row{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 13px;display:flex;align-items:center;gap:10px;animation:si .25s ease}
+@keyframes si{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.log-info{flex:1}
+.log-name{font-weight:600;font-size:.86rem}
+.log-date{font-size:.68rem;color:var(--t3);font-family:'Space Mono',monospace;margin-top:1px}
+.log-meta{text-align:right;flex-shrink:0}
+.log-l{font-family:'Space Mono',monospace;font-size:.8rem;color:var(--t2)}
+.log-c{font-family:'Space Mono',monospace;font-size:.95rem;font-weight:700;color:var(--accent)}
+.log-del{background:none;border:none;color:var(--t3);cursor:pointer;font-size:.9rem;padding:4px;transition:color .2s;flex-shrink:0}
+.log-del:hover{color:var(--red)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;padding:13px;align-items:end;background:var(--bg3);border-top:1px solid var(--border)}
+.fg label{display:block;font-family:'Space Mono',monospace;font-size:.58rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);margin-bottom:5px}
+input.fc,select.fc{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:7px 10px;font-family:'Syne',sans-serif;font-size:.83rem;outline:none;transition:border-color .2s}
+input.fc:focus,select.fc:focus{border-color:var(--accent)}
+
+/* BARCODES */
+.bc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:14px}
+.bc-card{background:var(--bg3);border:1px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;transition:all .2s;position:relative}
+.bc-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.bc-img{width:100%;height:90px;object-fit:cover;display:block}
+.bc-name{padding:6px 8px;font-size:.74rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-del{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.7);border:none;color:var(--t2);cursor:pointer;width:20px;height:20px;border-radius:50%;font-size:10px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.bc-del:hover{background:var(--red);color:#fff}
+.upload-z{border:2px dashed var(--border);border-radius:10px;height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;transition:all .2s;color:var(--t3);font-size:.76rem}
+.upload-z:hover{border-color:var(--accent);color:var(--accent)}
+
+/* MODAL */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:9999;backdrop-filter:blur(6px);padding:20px}
+.modal.on{display:flex}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:14px;max-width:460px;width:100%;box-shadow:0 24px 80px rgba(0,0,0,.8);overflow:hidden;animation:mi .22s ease}
+@keyframes mi{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+.modal-head{padding:13px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:.9rem}
+.modal-x{background:var(--bg3);border:1px solid var(--border);color:var(--t2);width:26px;height:26px;border-radius:7px;cursor:pointer;font-size:.9rem;transition:all .2s;display:flex;align-items:center;justify-content:center}
+.modal-x:hover{background:var(--red);color:#fff;border-color:var(--red)}
+#img-src{width:100%;display:block;max-height:60vh;object-fit:contain;background:#000}
+.modal-body{padding:16px}
+.modal-body .fg{margin-bottom:12px}
+
+/* ALERT NOTIFICATION */
+.alert-notif{position:fixed;top:66px;right:16px;background:var(--card);border:1px solid var(--accent);border-radius:10px;padding:12px 16px;max-width:280px;z-index:8000;animation:mi .3s ease;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.alert-notif-title{font-weight:700;font-size:.85rem;color:var(--accent);margin-bottom:4px}
+.alert-notif-body{font-size:.78rem;color:var(--t2)}
+.alert-notif-close{position:absolute;top:6px;right:8px;background:none;border:none;color:var(--t3);cursor:pointer;font-size:.8rem}
+
+/* EMPTY */
+.empty{text-align:center;padding:32px 20px;color:var(--t3);font-size:.84rem}
+.empty-i{font-size:2rem;margin-bottom:8px}
+
+/* TOAST */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--card);border:1px solid var(--accent);color:var(--text);padding:8px 16px;border-radius:40px;font-size:.8rem;font-weight:600;z-index:99999;transition:transform .28s ease;box-shadow:0 8px 28px rgba(0,229,160,.2);white-space:nowrap}
+#toast.on{transform:translateX(-50%) translateY(0)}
+
+/* PRICE UPDATE PULSE */
+@keyframes pricePulse{0%{opacity:1}50%{opacity:.4}100%{opacity:1}}
+.updating{animation:pricePulse .6s ease}
+
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--bg2)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+
+/* LEAFLET DARK */
+.leaflet-popup-content-wrapper{background:#1a1e2a!important;border:1px solid #2d3346!important;border-radius:10px!important;box-shadow:0 8px 32px rgba(0,0,0,.6)!important;color:#e8eaf0!important;padding:0!important}
+.leaflet-popup-content{margin:0!important}
+.leaflet-popup-tip{background:#1a1e2a!important}
+.leaflet-popup-close-button{color:#8a90a0!important;font-size:16px!important;padding:5px 7px!important}
+.leaflet-popup-close-button:hover{color:#fff!important}
+
+/* MARKERS */
+.fpin{width:34px;height:42px;display:flex;align-items:flex-start;justify-content:center}
+.fcirc{width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.2);box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.fcirc.best{border:2.5px solid #fff;box-shadow:0 0 12px currentColor}
+.finn{transform:rotate(45deg);font-size:13px;line-height:1}
+.udot{width:16px;height:16px;border-radius:50%;background:#00e5a0;box-shadow:0 0 0 5px rgba(0,229,160,.25);animation:pu 1.8s ease-in-out infinite}
+@keyframes pu{0%,100%{box-shadow:0 0 0 5px rgba(0,229,160,.25)}50%{box-shadow:0 0 0 12px rgba(0,229,160,.06)}}
+.scnt{font-family:'Space Mono',monospace;font-size:.66rem;color:var(--t3);background:var(--bg2);border:1px solid var(--border);padding:2px 8px;border-radius:20px}
+
+/* LIVE BADGE */
+.live-badge{display:flex;align-items:center;gap:5px;font-family:'Space Mono',monospace;font-size:.66rem;color:var(--accent)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pu 1.5s ease-in-out infinite}
+
+/* STREET SEARCH */
+.street-search-bar{padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center}
+.street-search-wrap{flex:1;position:relative}
+.street-search-wrap input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:9px;color:var(--text);padding:8px 36px 8px 12px;font-family:'Syne',sans-serif;font-size:.85rem;outline:none;transition:border-color .2s}
+.street-search-wrap input:focus{border-color:var(--accent)}
+.street-search-wrap input::placeholder{color:var(--t3)}
+.street-clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--t3);cursor:pointer;font-size:.9rem;padding:2px;display:none}
+.street-clear.show{display:block}
+.street-clear:hover{color:var(--accent)}
+.street-sug{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--card);border:1px solid var(--border);border-radius:9px;z-index:3000;overflow:hidden;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto}
+.street-sug.show{display:block}
+.street-sug-item{padding:9px 13px;font-size:.83rem;cursor:pointer;transition:background .15s;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border)}
+.street-sug-item:last-child{border-bottom:none}
+.street-sug-item:hover{background:var(--bg3)}
+.street-sug-item:hover .street-sug-name{color:var(--accent)}
+.street-sug-name{font-weight:600}
+.street-sug-addr{font-size:.72rem;color:var(--t3);margin-top:2px}
+.street-sug-dist{font-family:'Space Mono',monospace;font-size:.68rem;color:var(--t3);flex-shrink:0}
+.street-result-info{font-family:'Space Mono',monospace;font-size:.65rem;color:var(--accent);white-space:nowrap;flex-shrink:0}
+
+/* ROW CLICK / HIGHLIGHT */
+.tbl tbody tr{cursor:pointer}
+.tbl tr.focused td{background:rgba(0,229,160,.07)!important;box-shadow:inset 3px 0 0 var(--accent)}
+@keyframes rowFlash{0%{background:rgba(0,229,160,.22)}100%{background:transparent}}
+.tbl tr.row-flash td{animation:rowFlash .7s ease}
+
+/* GPS BUTTON */
+.gps-btn{background:var(--bg3);border:1px solid var(--border);color:var(--t2);padding:6px 10px;border-radius:8px;font-family:'Syne',sans-serif;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap;display:flex;align-items:center;gap:4px;flex-shrink:0}
+.gps-btn:hover{border-color:var(--accent);color:var(--accent)}
+.gps-btn.loading{border-color:var(--accent);color:var(--accent);animation:pricePulse .8s ease infinite}
+.gps-btn.active{border-color:var(--accent);background:var(--glow);color:var(--accent)}
+
+/* EDITABLE BC NAME */
+.bc-name-wrap{padding:6px 28px 6px 8px;display:flex;align-items:center;gap:4px;position:relative}
+.bc-name{font-size:.74rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;flex:1;min-width:0;transition:color .15s}
+.bc-name:hover{color:var(--accent)}
+.bc-name-input{font-size:.74rem;font-weight:600;background:transparent;border:none;border-bottom:1px solid var(--accent);color:var(--text);outline:none;font-family:'Syne',sans-serif;width:100%;padding:0 0 1px;display:none}
+.bc-name-input.editing{display:block}
+.bc-name.editing{display:none}
+.bc-edit-hint{font-size:.55rem;color:var(--t3);letter-spacing:.5px;font-family:'Space Mono',monospace;text-align:center;padding:0 8px 6px;opacity:.7}
+
+@media(max-width:700px){
+  /* HEADER — compact single row */
+  header{height:auto;flex-wrap:wrap;padding:8px 10px;gap:6px;position:sticky;top:0;z-index:2000}
+  .logo{flex-shrink:0}
+  .logo em{display:none}
+  .price-ticker{display:none}
+  .search-wrap{order:3;flex:1 1 100%;max-width:100%}
+  .search-wrap input{font-size:.9rem;padding:9px 36px 9px 13px}
+  .gps-btn{order:2;padding:7px 11px;font-size:.8rem}
+
+  /* HIDE desktop nav — replaced by bottom bar */
+  nav{display:none!important}
+
+  /* BOTTOM NAV BAR */
+  #bottom-nav{display:flex!important}
+
+  /* MAIN padding accounts for bottom bar */
+  main{padding:10px 10px 80px}
+
+  /* MAP — full width, taller */
+  #map{height:calc(100svh - 160px);min-height:320px}
+  .map-bar .legend{gap:8px}
+  .leg{font-size:.68rem}
+
+  /* TABLE — stacked cells on tiny screens */
+  .tbl th:nth-child(3),.tbl td:nth-child(3){display:none} /* hide brand col */
+  .tbl td,.tbl th{padding:9px 8px}
+  .card-head{padding:10px 12px;font-size:.85rem}
+  .filter-bar{gap:6px;padding:8px 10px}
+  .chip{padding:5px 10px;font-size:.78rem}
+
+  /* STATS */
+  .stats{gap:8px;padding:10px}
+  .stat-v{font-size:1rem}
+
+  /* FAVS */
+  .fav-cards{grid-template-columns:1fr 1fr}
+
+  /* FORMS */
+  .form-grid{grid-template-columns:1fr 1fr}
+  .form-grid .btn{grid-column:span 2;justify-content:center}
+  .alert-form{grid-template-columns:1fr 1fr}
+  .alert-form .btn{grid-column:span 2;justify-content:center}
+
+  /* MODALS */
+  .modal{padding:12px}
+  .modal-box{max-width:100%}
+
+  /* BC GRID */
+  .bc-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;padding:10px}
+}
+
+@media(max-width:480px){
+  #map{height:calc(100svh - 150px);min-height:280px}
+  .form-grid{grid-template-columns:1fr}
+  .form-grid .btn{grid-column:span 1}
+  .fav-cards{grid-template-columns:1fr}
+  .tbl td:nth-child(5),.tbl th:nth-child(5){display:none} /* hide distance col on tiny */
+  .filter-bar{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .filter-bar::-webkit-scrollbar{display:none}
+}
+
+/* BOTTOM NAV — hidden on desktop, shown on mobile */
+#bottom-nav{
+  display:none;
+  position:fixed;bottom:0;left:0;right:0;
+  background:var(--bg2);border-top:1px solid var(--border);
+  z-index:2500;padding:0;
+  height:60px;
+  box-shadow:0 -4px 20px rgba(0,0,0,.5);
+}
+#bottom-nav button{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;background:none;border:none;color:var(--t2);
+  font-family:'Syne',sans-serif;font-size:.6rem;font-weight:600;
+  cursor:pointer;transition:color .15s;padding:8px 4px;
+  -webkit-tap-highlight-color:transparent;
+}
+#bottom-nav button .bnav-icon{font-size:1.2rem;line-height:1}
+#bottom-nav button.active{color:var(--accent)}
+#bottom-nav button:active{background:var(--bg3)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⛽</div>
+    <span>Fuel<em>Map</em></span>
+  </div>
+
+  <div class="search-wrap">
+    <input id="city-input" type="text" placeholder="🔍 Város keresése... (pl. Pécs, Győr)" autocomplete="off"
+      oninput="onSearchInput()" onkeydown="onSearchKey(event)">
+    <button class="search-btn" onclick="doSearch()">⏎</button>
+    <div class="search-suggestions" id="sug-box"></div>
+  </div>
+
+  <button class="gps-btn" id="gps-btn" onclick="locateMe()" title="GPS helymeghatározás">📍 Helyem</button>
+
+  <div class="price-ticker" id="ticker"></div>
+
+  <nav>
+    <button class="active" onclick="showTab('t-map',this)">🗺 Térkép</button>
+    <button onclick="showTab('t-fav',this)">⭐ Kedvencek</button>
+    <button onclick="showTab('t-alert',this)">🔔 Értesítők</button>
+    <button onclick="showTab('t-log',this)">📋 Napló</button>
+    <button onclick="showTab('t-codes',this)">🎫 Kódok</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ═══ MAP TAB ═══ -->
+<div id="t-map" class="tab on">
+  <p class="stitle">// Benzinkutak — Egész Magyarország</p>
+  <div class="card">
+    <div class="card-head">
+      <span>Térkép</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="live-badge"><span class="live-dot"></span>Élő árak</span>
+        <span class="scnt" id="sc">—</span>
+      </div>
+    </div>
+    <div id="map-wrap">
+      <div id="map-ov">
+        <div class="spin"></div>
+        <span id="map-msg">Keress rá egy városra...</span>
+      </div>
+      <div id="map"></div>
+    </div>
+    <div class="map-bar">
+      <div class="legend">
+        <span class="leg"><span class="dot" style="background:var(--shell)"></span>Shell</span>
+        <span class="leg"><span class="dot" style="background:var(--mol)"></span>MOL</span>
+        <span class="leg"><span class="dot" style="background:var(--blue)"></span>OMV</span>
+        <span class="leg"><span class="dot" style="background:var(--avia)"></span>Avia</span>
+        <span class="leg"><span class="dot" style="background:var(--t2)"></span>Egyéb</span>
+        <span class="leg"><span class="dot" style="background:var(--accent);box-shadow:0 0 5px var(--accent)"></span>Legolcsóbb</span>
+        <span class="leg"><span class="dot" style="background:var(--shell);box-shadow:0 0 5px var(--shell)"></span>Kedvenc</span>
+      </div>
+      <span id="cl" style="font-size:.7rem;color:var(--t3);font-family:'Space Mono',monospace"></span>
+    </div>
+  </div>
+
+  <p class="stitle">// 50 legközelebbi kút</p>
+  <div class="card">
+    <div class="card-head">
+      <span>Kútlista</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span id="last-update" style="font-size:.65rem;color:var(--t3);font-family:'Space Mono',monospace"></span>
+      </div>
+    </div>
+
+    <!-- STREET / ADDRESS SEARCH -->
+    <div class="street-search-bar">
+      <div class="street-search-wrap">
+        <input id="street-input" type="text" placeholder="🔍 Utca keresés... pl. Megyeri út, Váci út 100"
+          autocomplete="off" oninput="onStreetInput()" onkeydown="onStreetKey(event)">
+        <button class="street-clear" id="street-clear" onclick="clearStreetSearch()">✕</button>
+        <div class="street-sug" id="street-sug"></div>
+      </div>
+      <span class="street-result-info" id="street-info"></span>
+    </div>
+    <div class="filter-bar">
+      <span class="filter-label">Márka:</span>
+      <button class="chip on" onclick="toggleChip(this,'all')">Mind</button>
+      <button class="chip" onclick="toggleChip(this,'mol')">🟢 MOL</button>
+      <button class="chip" onclick="toggleChip(this,'shell')">🟡 Shell</button>
+      <button class="chip" onclick="toggleChip(this,'omv')">🔵 OMV</button>
+      <button class="chip" onclick="toggleChip(this,'avia')">🟠 Avia</button>
+      <button class="chip" onclick="toggleChip(this,'other')">⛽ Egyéb</button>
+      <div class="price-range">
+        <span>Max ár:</span>
+        <input id="max-price" type="number" placeholder="999" value="" oninput="applyFilters()">
+        <span>Ft/L</span>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Kút neve / Cím</th>
+            <th>Márka</th>
+            <th>Ár</th>
+            <th class="hm">Táv</th>
+            <th>Műveletek</th>
+          </tr>
+        </thead>
+        <tbody id="stb">
+          <tr><td colspan="6"><div class="empty"><div class="empty-i">🔍</div>Keress rá egy városra a kutak betöltéséhez</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ FAVORITES TAB ═══ -->
+<div id="t-fav" class="tab">
+  <p class="stitle">// Kedvenc benzinkutak</p>
+  <div class="card">
+    <div class="card-head">
+      <span>⭐ Kedvencek</span>
+      <span style="font-size:.72rem;color:var(--t3);font-family:'Space Mono',monospace">kattints ⭐-ra a listában</span>
+    </div>
+    <div class="fav-section" id="fav-section">
+      <div class="fav-empty">Még nincs kedvenc kút. A kútlistában kattints a ⭐ gombra!</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ALERT TAB ═══ -->
+<div id="t-alert" class="tab">
+  <p class="stitle">// Ár értesítők</p>
+  <div class="card">
+    <div class="card-head">
+      <span>🔔 Értesítők</span>
+      <span style="font-size:.72rem;color:var(--t3);font-family:'Space Mono',monospace">ha az ár a küszöb alá esik</span>
+    </div>
+    <div class="alert-section" id="alert-section">
+      <div class="empty" id="alert-empty"><div class="empty-i">🔔</div>Még nincs értesítő beállítva</div>
+    </div>
+    <div class="alert-form">
+      <div class="af"><label>Benzinkút neve</label><input class="fc" id="al-st" placeholder="pl. MOL Pécs" list="al-dl"><datalist id="al-dl"></datalist></div>
+      <div class="af"><label>Küszöb ár (Ft/L)</label><input class="fc" id="al-pr" type="number" placeholder="560" min="0"></div>
+      <button class="btn p" onclick="addAlert()">+ Értesítő</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ LOG TAB ═══ -->
+<div id="t-log" class="tab">
+  <p class="stitle">// Tankolási napló</p>
+  <div class="card">
+    <div class="card-head">Összesítő</div>
+    <div class="stats">
+      <div class="stat"><div class="stat-l">Tankolások</div><div class="stat-v" id="s-cnt">0</div></div>
+      <div class="stat"><div class="stat-l">Össz. liter</div><div class="stat-v" id="s-lit">0 L</div></div>
+      <div class="stat"><div class="stat-l">Össz. költség</div><div class="stat-v" id="s-cost">0 Ft</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head">Bejegyzések</div>
+    <div class="log-list" id="log-list"></div>
+    <div class="form-grid">
+      <div class="fg"><label>Benzinkút</label><input class="fc" id="l-st" placeholder="Shell M7" list="l-dl"><datalist id="l-dl"></datalist></div>
+      <div class="fg"><label>Liter</label><input class="fc" id="l-li" type="number" placeholder="42.5" step="0.1" min="0"></div>
+      <div class="fg"><label>Összeg (Ft)</label><input class="fc" id="l-co" type="number" placeholder="22750" min="0"></div>
+      <button class="btn p" onclick="addLog()">+ Rögzítés</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CODES TAB ═══ -->
+<div id="t-codes" class="tab">
+  <p class="stitle">// Kedvezmény kódok</p>
+  <div class="card">
+    <div class="card-head">Tárolt kódok</div>
+    <div class="bc-grid" id="bc-grid">
+      <div class="upload-z" onclick="document.getElementById('bc-up').click()">
+        <div style="font-size:1.4rem">+</div><span>Kód hozzáadása</span>
+      </div>
+    </div>
+    <input type="file" id="bc-up" accept="image/*" style="display:none" onchange="uploadBC(event)">
+  </div>
+</div>
+
+</main>
+
+<!-- MOBILE BOTTOM NAV -->
+<nav id="bottom-nav">
+  <button class="active" onclick="showTab('t-map',this);mobileNavActive(this)" data-tab="t-map">
+    <span class="bnav-icon">🗺</span>Térkép
+  </button>
+  <button onclick="showTab('t-fav',this);mobileNavActive(this)" data-tab="t-fav">
+    <span class="bnav-icon">⭐</span>Kedvencek
+  </button>
+  <button onclick="showTab('t-alert',this);mobileNavActive(this)" data-tab="t-alert">
+    <span class="bnav-icon">🔔</span>Értesítők
+  </button>
+  <button onclick="showTab('t-log',this);mobileNavActive(this)" data-tab="t-log">
+    <span class="bnav-icon">📋</span>Napló
+  </button>
+  <button onclick="showTab('t-codes',this);mobileNavActive(this)" data-tab="t-codes">
+    <span class="bnav-icon">🎫</span>Kódok
+  </button>
+</nav>
+
+<!-- IMAGE MODAL -->
+<div class="modal" id="img-modal" onclick="mclose('img-modal')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-head"><span id="img-title">Vonalkód</span><button class="modal-x" onclick="mclose('img-modal')">✕</button></div>
+    <img id="img-src" src="" alt="">
+  </div>
+</div>
+
+<!-- FILL MODAL -->
+<div class="modal" id="fill-modal" onclick="mclose('fill-modal')">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-head"><span id="fill-title">⛽ Tankolás</span><button class="modal-x" onclick="mclose('fill-modal')">✕</button></div>
+    <div class="modal-body">
+      <div class="fg" style="margin-bottom:12px"><label>Benzinkút</label><input class="fc" id="f-st" readonly></div>
+      <div class="fg" style="margin-bottom:12px"><label>Ár (Ft/L)</label><input class="fc" id="f-pr" readonly></div>
+      <div class="fg" style="margin-bottom:12px"><label>Mennyiség (L)</label><input class="fc" id="f-li" type="number" placeholder="42.5" step="0.1" min="0"></div>
+      <div class="fg" style="margin-bottom:16px"><label>Összeg (Ft) — elhagyható</label><input class="fc" id="f-co" type="number" placeholder="Auto"></div>
+      <button class="btn p" style="width:100%;justify-content:center" onclick="saveFill()">⛽ Mentés</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+let map = null, cluster = null, userMark = null;
+let stations = [];
+let userPos = null;
+let fillSt = null;
+let activeFilter = 'all';
+let priceTimer = null;
+let searchTimeout = null;
+let suggestResults = [];
+
+// Seed for deterministic-ish price generation
+let priceSeed = Date.now();
+
+// ═══════════════════════════════════════
+// STORAGE
+// ═══════════════════════════════════════
+const LS = {
+  log:  () => { try { return JSON.parse(localStorage.getItem('fm_log') || '[]'); } catch(e) { return []; } },
+  slog: d => localStorage.setItem('fm_log', JSON.stringify(d)),
+  fav:  () => { try { return JSON.parse(localStorage.getItem('fm_fav') || '[]'); } catch(e) { return []; } },
+  sfav: d => localStorage.setItem('fm_fav', JSON.stringify(d)),
+  alrt: () => { try { return JSON.parse(localStorage.getItem('fm_alrt') || '[]'); } catch(e) { return []; } },
+  salrt:d => localStorage.setItem('fm_alrt', JSON.stringify(d)),
+  bc:   () => { try { return JSON.parse(localStorage.getItem('fm_bc') || '[]'); } catch(e) { return []; } },
+  sbc:  d => localStorage.setItem('fm_bc', JSON.stringify(d)),
+  city: () => localStorage.getItem('fm_city') || '',
+  scity:v => localStorage.setItem('fm_city', v),
+};
+
+// ═══════════════════════════════════════
+// UI
+// ═══════════════════════════════════════
+function showTab(id, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  document.querySelectorAll('nav button, #bottom-nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('on');
+  if (btn) btn.classList.add('active');
+  // Sync the other nav (desktop ↔ mobile)
+  document.querySelectorAll('nav button[onclick*="'+id+'"], #bottom-nav button[data-tab="'+id+'"]').forEach(b => b.classList.add('active'));
+  if (id === 't-map' && map) setTimeout(() => map.invalidateSize(), 80);
+  if (id === 't-fav') renderFavTab();
+  if (id === 't-alert') renderAlertTab();
+}
+
+function mobileNavActive(btn) {
+  document.querySelectorAll('#bottom-nav button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+function mopen(id) { document.getElementById(id).classList.add('on'); }
+function mclose(id) { document.getElementById(id).classList.remove('on'); }
+function setMsg(m) { const el = document.getElementById('map-msg'); if (el) el.textContent = m; }
+function hideOv() { const el = document.getElementById('map-ov'); if (el) el.classList.add('hide'); }
+function showOv(m) { const el = document.getElementById('map-ov'); if (el) { el.classList.remove('hide'); if (m) setMsg(m); } }
+
+// ═══════════════════════════════════════
+// BRAND HELPERS
+// ═══════════════════════════════════════
+function getBrand(name, tags) {
+  const s = ((name||'') + ' ' + (tags.brand||'') + ' ' + (tags.operator||'')).toLowerCase();
+  if (s.includes('shell')) return 'shell';
+  if (s.includes('mol'))   return 'mol';
+  if (s.includes('omv'))   return 'omv';
+  if (s.includes('avia'))  return 'avia';
+  return 'other';
+}
+const BCOLOR = { shell:'#ffd32a', mol:'#00c853', omv:'#3d9df3', avia:'#ff6b35', other:'#8a90a0' };
+const BEMOJI = { shell:'🟡', mol:'🟢', omv:'🔵', avia:'🟠', other:'⛽' };
+const BBASE  = { shell:599, mol:579, omv:585, avia:571, other:565 };
+const BCLS   = { shell:'bs', mol:'bm', omv:'bo', avia:'ba', other:'bx' };
+
+function basePrice(brand, id) {
+  const base = BBASE[brand] || 565;
+  const seed = String(id).split('').reduce((a,c) => a + c.charCodeAt(0), 0);
+  return base + (seed % 22) - 11;
+}
+
+function getAddr(tags) {
+  // Comprehensive OSM address extraction - roads, highways, places
+  const street = tags['addr:street'] || tags['addr:road'] || '';
+  const place  = tags['addr:place'] || tags['addr:suburb'] || tags['addr:village'] || tags['addr:town'] || tags['addr:city'] || '';
+  const num    = tags['addr:housenumber'] || '';
+  const ref    = tags['ref'] || '';                    // highway ref: M6, 6-os főút
+  const loc    = tags['name:loc'] || '';               // local name tag
+  const city   = tags['addr:city'] || tags['addr:town'] || tags['addr:village'] || '';
+
+  // Priority: street+num > street only > place > highway ref
+  if (street && num)  return street + ' ' + num;
+  if (street)         return street;
+  if (place && city && place !== city) return city + ', ' + place;
+  if (place)          return place;
+  if (city)           return city;
+  if (ref)            return ref + ' út';
+  return '';
+}
+
+function haversine(a, b, c, d) {
+  const R = 6371, dL = (c-a)*Math.PI/180, dl = (d-b)*Math.PI/180;
+  const x = Math.sin(dL/2)**2 + Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dl/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+}
+
+// ═══════════════════════════════════════
+// LIVE PRICE SIMULATION
+// ═══════════════════════════════════════
+// Each station has a base price. Every 30s we apply a small random walk (+/-2 Ft max per tick)
+function tickPrices() {
+  if (!stations.length) return;
+  const favIds = LS.fav().map(f => String(f.id));
+  const alerts = LS.alrt();
+  const triggered = [];
+
+  stations.forEach(s => {
+    const old = s.price;
+    // small random walk: -2 to +2, biased slightly toward mean
+    const drift = (BBASE[s.brand] || 565) + (String(s.id).split('').reduce((a,c)=>a+c.charCodeAt(0),0) % 22) - 11;
+    const diff = (drift - s.price) * 0.05; // mean reversion
+    const noise = (Math.random() - 0.5) * 4;
+    s.price = Math.round(s.price + diff + noise);
+    s.price = Math.max(520, Math.min(650, s.price)); // clamp
+    s.priceDelta = s.price - old;
+
+    // Check alerts
+    alerts.forEach(a => {
+      if (a.name.toLowerCase() === s.name.toLowerCase() && s.price <= a.thresh && old > a.thresh) {
+        triggered.push({ name: s.name, price: s.price, thresh: a.thresh });
+      }
+    });
+  });
+
+  // Re-sort by distance
+  stations.sort((a,b) => a.d - b.d);
+
+  // Update UI
+  updatePricesInTable();
+  updateFavPrices();
+  updateTicker();
+  updateLastUpdate();
+  updateAlertStatuses();
+
+  // Show notifications for triggered alerts
+  triggered.forEach(t => showAlertNotif(t));
+}
+
+function updatePricesInTable() {
+  // Flash updated prices in table without full re-render
+  stations.forEach(s => {
+    const cell = document.getElementById('pr-' + s.id);
+    if (!cell) return;
+    const old = parseInt(cell.getAttribute('data-price'));
+    if (old === s.price) return;
+    cell.setAttribute('data-price', s.price);
+    cell.querySelector('.val').textContent = s.price;
+    const delta = cell.querySelector('.delta');
+    if (delta) {
+      if (s.priceDelta > 0) { delta.textContent = '▲' + s.priceDelta; delta.className = 'price-delta delta-up'; }
+      else if (s.priceDelta < 0) { delta.textContent = '▼' + Math.abs(s.priceDelta); delta.className = 'price-delta delta-down'; }
+      else { delta.textContent = ''; }
+    }
+    cell.classList.remove('flash-up', 'flash-down');
+    void cell.offsetWidth;
+    cell.classList.add(s.priceDelta > 0 ? 'flash-up' : 'flash-down');
+    setTimeout(() => cell.classList.remove('flash-up', 'flash-down'), 800);
+  });
+
+  // Re-highlight cheapest
+  const cheap = getCheapest();
+  document.querySelectorAll('#stb tr').forEach(tr => tr.classList.remove('best'));
+  if (cheap) {
+    const row = document.getElementById('row-' + cheap.id);
+    if (row) row.classList.add('best');
+    document.getElementById('cl').textContent = '⭐ Legolcsóbb: ' + cheap.price + ' Ft/L — ' + cheap.name;
+  }
+}
+
+function updateFavPrices() {
+  const favs = LS.fav();
+  favs.forEach(fav => {
+    const s = stations.find(x => String(x.id) === String(fav.id));
+    if (!s) return;
+    fav.price = s.price;
+  });
+  LS.sfav(favs);
+  // Update fav tab if visible
+  if (document.getElementById('t-fav').classList.contains('on')) renderFavTab();
+}
+
+function updateTicker() {
+  const brands = ['mol', 'shell', 'omv', 'avia'];
+  const ticker = document.getElementById('ticker');
+  const html = brands.map(br => {
+    const s = stations.filter(x => x.brand === br);
+    if (!s.length) return '';
+    const avg = Math.round(s.reduce((a,x) => a+x.price, 0) / s.length);
+    const delta = s.reduce((a,x) => a + (x.priceDelta||0), 0) / s.length;
+    const cls = delta > 0 ? 'tick-up' : delta < 0 ? 'tick-down' : 'tick-flat';
+    const arrow = delta > 0 ? '▲' : delta < 0 ? '▼' : '—';
+    return '<span class="tick-item"><span>' + BEMOJI[br] + ' ' + br.toUpperCase() + '</span><span class="' + cls + '">' + avg + ' ' + arrow + '</span></span>';
+  }).join('');
+  ticker.innerHTML = html;
+}
+
+function updateLastUpdate() {
+  const el = document.getElementById('last-update');
+  if (el) el.textContent = 'Frissítve: ' + new Date().toLocaleTimeString('hu-HU');
+}
+
+function updateAlertStatuses() {
+  const alerts = LS.alrt();
+  alerts.forEach((a, i) => {
+    const el = document.getElementById('alrt-status-' + i);
+    if (!el) return;
+    const s = stations.find(x => x.name.toLowerCase() === a.name.toLowerCase());
+    if (!s) return;
+    if (s.price <= a.thresh) {
+      el.textContent = '🔥 ' + s.price + ' Ft/L (KÜSZÖB ALATT!)';
+      el.className = 'alert-status alert-active';
+    } else {
+      el.textContent = 'Jelenlegi: ' + s.price + ' Ft/L';
+      el.className = 'alert-status alert-inactive';
+    }
+  });
+}
+
+function showAlertNotif({ name, price, thresh }) {
+  const div = document.createElement('div');
+  div.className = 'alert-notif';
+  div.innerHTML = '<button class="alert-notif-close" onclick="this.parentNode.remove()">✕</button>' +
+    '<div class="alert-notif-title">🔔 Ár értesítő!</div>' +
+    '<div class="alert-notif-body">' + name + ' most ' + price + ' Ft/L — a beállított ' + thresh + ' Ft/L küszöb alatt!</div>';
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 8000);
+}
+
+// ═══════════════════════════════════════
+// MAP INIT
+// ═══════════════════════════════════════
+function initMap(lat, lng) {
+  if (map) { map.remove(); map = null; cluster = null; userMark = null; accuracyCircle = null; }
+  map = L.map('map', { zoomControl: true });
+  const zoom = (userPos?.acc <= 50) ? 16 : 15;
+  map.setView([lat, lng], zoom);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; OSM &copy; CARTO', subdomains: 'abcd', maxZoom: 19
+  }).addTo(map);
+  const uIcon = L.divIcon({ className: '', html: '<div class="udot"></div>', iconSize:[16,16], iconAnchor:[8,8] });
+  userMark = L.marker([lat, lng], { icon: uIcon, zIndexOffset: 9999 }).addTo(map);
+  userMark.bindPopup('<div style="padding:8px 12px;font-weight:700;color:#00e5a0">📍 Te vagy itt</div>');
+  if (userPos?.acc) {
+    accuracyCircle = L.circle([lat, lng], {
+      radius: userPos.acc, color: '#00e5a0', fillColor: '#00e5a0', fillOpacity: 0.08,
+      weight: 1.5, dashArray: '4 4'
+    }).addTo(map);
+  }
+  map.invalidateSize();
+}
+
+// ═══════════════════════════════════════
+// MARKERS
+// ═══════════════════════════════════════
+function renderMarkers() {
+  if (cluster) { map.removeLayer(cluster); cluster = null; }
+  const cheap = getCheapest();
+  const favIds = LS.fav().map(f => String(f.id));
+
+  cluster = L.markerClusterGroup({
+    maxClusterRadius: 50,
+    disableClusteringAtZoom: 14,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false,
+    iconCreateFunction: function(cl) {
+      const n = cl.getChildCount();
+      const sz = n > 100 ? 42 : n > 20 ? 36 : 30;
+      return L.divIcon({
+        html: '<div style="background:#00e5a0;color:#000;font-weight:700;font-size:.72rem;width:'+sz+'px;height:'+sz+'px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,229,160,.5);font-family:monospace">'+n+'</div>',
+        className: '', iconSize:[sz,sz], iconAnchor:[sz/2,sz/2]
+      });
+    }
+  });
+
+  stations.forEach(s => {
+    const isc = cheap && s.id === cheap.id;
+    const isfav = favIds.includes(String(s.id));
+    const col = isfav ? '#ffd32a' : (BCOLOR[s.brand] || '#8a90a0');
+    const icon = L.divIcon({
+      className: '',
+      html: '<div class="fpin"><div class="fcirc '+(isc?'best':'')+'" style="background:'+col+'"><div class="finn">'+(isfav?'⭐':(isc?'🏆':BEMOJI[s.brand]))+'</div></div></div>',
+      iconSize:[34,42], iconAnchor:[17,42]
+    });
+    const m = L.marker([s.lat, s.lng], { icon });
+    m.bindPopup(makePopup(s, isc, isfav), { maxWidth: 260 });
+    cluster.addLayer(m);
+  });
+
+  map.addLayer(cluster);
+  if (userPos) {
+    const zoom = (userPos.acc <= 50) ? 16 : 15;
+    map.setView([userPos.lat, userPos.lng], zoom, { animate: false });
+  } else {
+    map.fitBounds([[45.7,16.1],[48.6,22.9]], { padding:[20,20] });
+  }
+}
+
+function makePopup(s, isc, isfav) {
+  const nav = 'https://www.google.com/maps/dir/?api=1&destination='+s.lat+','+s.lng+'&travelmode=driving';
+  const addrHtml = s.addr ? '<div style="font-size:.7rem;color:#6a7080;margin-bottom:6px">📍 '+s.addr+'</div>' : '';
+  const cheapHtml = isc ? '<div style="font-size:.7rem;color:#00e5a0;margin-bottom:6px">⭐ Legolcsóbb a közelben</div>' : '';
+  const favHtml = isfav ? '<div style="font-size:.7rem;color:#ffd32a;margin-bottom:6px">⭐ Kedvenc kút</div>' : '';
+  return '<div style="padding:12px 14px;min-width:220px">' +
+    '<div style="font-weight:700;font-size:.92rem;color:#e8eaf0;margin-bottom:2px">'+s.name+'</div>' +
+    addrHtml + favHtml +
+    '<div style="font-size:.7rem;color:#8a90a0;text-transform:uppercase;letter-spacing:1px;margin-bottom:7px">'+s.brand+'</div>' +
+    '<div style="font-size:1.3rem;font-weight:700;color:'+(isc?'#00e5a0':'#e8eaf0')+';font-family:monospace;margin-bottom:'+(isc?'4':'9')+'px">'+
+      s.price+' <span style="font-size:.65rem;font-weight:400;color:#555c6e">Ft/L</span></div>' +
+    cheapHtml +
+    '<div style="font-size:.68rem;color:#555c6e;font-family:monospace;margin-bottom:10px">📏 '+(s.d<1?Math.round(s.d*1000)+' m':s.d.toFixed(1)+' km')+'</div>' +
+    '<div style="display:flex;gap:5px">' +
+      '<button onclick="openFill(\''+s.id+'\')" style="flex:1;padding:6px 8px;background:#00e5a0;color:#000;border:none;border-radius:7px;font-weight:700;font-size:.72rem;cursor:pointer">⛽ Tankolok</button>' +
+      '<a href="'+nav+'" target="_blank" rel="noopener" style="flex:1;padding:6px 8px;background:rgba(61,157,243,.15);color:#3d9df3;border:1px solid rgba(61,157,243,.35);border-radius:7px;font-weight:700;font-size:.72rem;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">🗺 Útvonal</a>' +
+      '<button onclick="toggleFav(\''+s.id+'\')" style="padding:6px 8px;background:rgba(255,211,42,.1);border:1px solid rgba(255,211,42,.3);border-radius:7px;font-size:.85rem;cursor:pointer">⭐</button>' +
+    '</div></div>';
+}
+
+// ═══════════════════════════════════════
+// TABLE RENDER
+// ═══════════════════════════════════════
+function getCheapest() {
+  const filtered = getFiltered();
+  return filtered.length ? filtered.reduce((a,b) => a.price<b.price ? a : b) : null;
+}
+
+function getFiltered() {
+  const maxP = parseInt(document.getElementById('max-price')?.value) || 9999;
+  return stations.filter(s => {
+    if (activeFilter !== 'all' && s.brand !== activeFilter) return false;
+    if (s.price > maxP) return false;
+    return true;
+  }).slice(0, 50);
+}
+
+function toggleChip(el, brand) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  activeFilter = brand;
+  applyFilters();
+}
+
+function applyFilters() { renderTable(); }
+
+function renderTable() {
+  const tbody = document.getElementById('stb');
+  const cheap = getCheapest();
+  const filtered = getFiltered();
+  const favIds = LS.fav().map(f => String(f.id));
+
+  document.getElementById('sc').textContent = stations.length + ' kút';
+  if (cheap) document.getElementById('cl').textContent = '⭐ Legolcsóbb: ' + cheap.price + ' Ft/L — ' + cheap.name;
+
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-i">⛽</div>Nincs a szűrőnek megfelelő kút</div></td></tr>';
+    return;
+  }
+
+  const nav = s => 'https://www.google.com/maps/dir/?api=1&destination='+s.lat+','+s.lng+'&travelmode=driving';
+  tbody.innerHTML = filtered.map(s => {
+    const isc = cheap && s.id === cheap.id;
+    const isfav = favIds.includes(String(s.id));
+    const delta = s.priceDelta || 0;
+    const deltaHtml = delta !== 0
+      ? '<span class="price-delta '+(delta>0?'delta-up':'delta-down')+'">'+(delta>0?'▲':'▼')+Math.abs(delta)+'</span>'
+      : '<span class="price-delta"></span>';
+    return '<tr id="row-'+s.id+'" class="'+(isc?'best':'')+(isfav?' fav-row':'')+'" onclick="focusStation(\''+s.id+'\')">' +
+      '<td><button class="fav-btn" onclick="event.stopPropagation();toggleFav(\''+s.id+'\')" title="'+(isfav?'Eltávolítás':'Kedvenc')+'">'+(isfav?'⭐':'☆')+'</button></td>' +
+      '<td>'+s.name+(isc?'<span class="tag">LEGJOBB</span>':'')+(isfav?'<span class="fav-tag">KEDVENC</span>':'')+'<div class="addr-sub">'+(s.addr?'('+s.addr+')':'')+'</div></td>' +
+      '<td><span class="badge '+BCLS[s.brand]+'">'+BEMOJI[s.brand]+' '+s.brand.toUpperCase()+'</span></td>' +
+      '<td id="pr-'+s.id+'" class="pr" data-price="'+s.price+'"><span class="val">'+s.price+'</span> <span class="pu">Ft/L</span>'+deltaHtml+'</td>' +
+      '<td class="hm" style="font-family:\'Space Mono\',monospace;font-size:.73rem;color:var(--t3)">'+(s.d<1?Math.round(s.d*1000)+' m':s.d.toFixed(1)+' km')+'</td>' +
+      '<td><div class="acts">'+
+        '<button class="btn f sm" onclick="event.stopPropagation();openFill(\''+s.id+'\')">⛽ Tankolok</button>'+
+        '<a class="btn n sm" href="'+nav(s)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">🗺 Útvonal</a>'+
+      '</div></td></tr>';
+  }).join('');
+
+  // update datalists
+  ['l-dl','al-dl'].forEach(id => {
+    const dl = document.getElementById(id);
+    if (dl) dl.innerHTML = filtered.map(s => '<option value="'+s.name+'">').join('');
+  });
+}
+
+// ═══════════════════════════════════════
+// FOCUS STATION ON MAP (row click)
+// ═══════════════════════════════════════
+let stationMarkerMap = {}; // id -> leaflet marker
+
+function focusStation(sid) {
+  if (!map) return;
+  const s = stations.find(x => String(x.id) === String(sid));
+  if (!s) return;
+
+  // Switch to map tab if not already there
+  const mapTab = document.getElementById('t-map');
+  if (!mapTab.classList.contains('on')) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+    document.querySelectorAll('nav button, #bottom-nav button').forEach(b => b.classList.remove('active'));
+    mapTab.classList.add('on');
+    document.querySelector('nav button[onclick*="t-map"]')?.classList.add('active');
+    document.querySelector('#bottom-nav button[data-tab="t-map"]')?.classList.add('active');
+    setTimeout(() => map.invalidateSize(), 80);
+  }
+
+  // Zoom to station
+  map.setView([s.lat, s.lng], 17, { animate: true });
+
+  // Open popup — find the marker in the cluster and open it
+  cluster.eachLayer(m => {
+    const ll = m.getLatLng();
+    if (Math.abs(ll.lat - s.lat) < 0.00001 && Math.abs(ll.lng - s.lng) < 0.00001) {
+      cluster.zoomToShowLayer(m, () => {
+        m.openPopup();
+      });
+    }
+  });
+
+  // Highlight row
+  document.querySelectorAll('#stb tr').forEach(r => r.classList.remove('focused', 'row-flash'));
+  const row = document.getElementById('row-' + sid);
+  if (row) {
+    row.classList.add('focused', 'row-flash');
+    row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    setTimeout(() => row.classList.remove('row-flash'), 800);
+  }
+
+  // Scroll page to map on mobile
+  if (window.innerWidth <= 700) {
+    document.getElementById('map-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+// ═══════════════════════════════════════
+// STREET / ADDRESS SEARCH
+// ═══════════════════════════════════════
+let streetTimeout = null;
+let streetCenter = null; // { lat, lng } of the searched street
+
+function onStreetInput() {
+  clearTimeout(streetTimeout);
+  const val = document.getElementById('street-input').value.trim();
+  document.getElementById('street-clear').classList.toggle('show', val.length > 0);
+  if (val.length < 2) { hideStreetSug(); if (!val) { clearStreetSearch(); } return; }
+  streetTimeout = setTimeout(() => searchStreet(val), 350);
+}
+
+function onStreetKey(e) {
+  if (e.key === 'Escape') clearStreetSearch();
+}
+
+function hideStreetSug() { document.getElementById('street-sug').classList.remove('show'); }
+
+function clearStreetSearch() {
+  document.getElementById('street-input').value = '';
+  document.getElementById('street-clear').classList.remove('show');
+  document.getElementById('street-info').textContent = '';
+  hideStreetSug();
+  streetCenter = null;
+  streetFilter = null;
+  renderTable();
+}
+
+let streetFilter = null; // array of station ids near the street
+
+async function searchStreet(val) {
+  const box = document.getElementById('street-sug');
+  box.innerHTML = '<div class="street-sug-item"><span class="street-sug-name" style="color:var(--t3)">⏳ Keresés...</span></div>';
+  box.classList.add('show');
+
+  try {
+    // Search for the street/address in Hungary using Nominatim
+    const cityHint = userPos ? '' : ', Magyarország';
+    const r = await fetch(
+      'https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(val + cityHint) +
+      '&format=json&limit=6&countrycodes=hu&addressdetails=1',
+      { headers: { 'Accept-Language': 'hu' } }
+    );
+    const results = await r.json();
+
+    if (!results.length) {
+      box.innerHTML = '<div class="street-sug-item"><span class="street-sug-name" style="color:var(--t3)">❌ Nem találtuk: ' + val + '</span></div>';
+      return;
+    }
+
+    box.innerHTML = results.map((res, i) => {
+      const rlat = parseFloat(res.lat);
+      const rlng = parseFloat(res.lon);
+      const addr = res.address;
+      const road = addr.road || addr.pedestrian || addr.path || res.display_name.split(',')[0];
+      const city = addr.city || addr.town || addr.village || addr.county || '';
+      const district = addr.suburb || addr.neighbourhood || '';
+      const sub = [district, city].filter(Boolean).join(', ');
+      // Distance from current position if known
+      let distHtml = '';
+      if (userPos) {
+        const d = haversine(userPos.lat, userPos.lng, rlat, rlng);
+        distHtml = '<span class="street-sug-dist">' + (d < 1 ? Math.round(d*1000) + ' m' : d.toFixed(1) + ' km') + '</span>';
+      }
+      return '<div class="street-sug-item" onclick="selectStreet(' + rlat + ',' + rlng + ',\'' + road.replace(/'/g,"'") + '\')">' +
+        '<div><div class="street-sug-name">📍 ' + road + '</div>' + (sub ? '<div class="street-sug-addr">' + sub + '</div>' : '') + '</div>' +
+        distHtml + '</div>';
+    }).join('');
+  } catch(e) {
+    box.innerHTML = '<div class="street-sug-item"><span class="street-sug-name" style="color:var(--t3)">❌ Keresési hiba</span></div>';
+  }
+}
+
+function selectStreet(lat, lng, label) {
+  hideStreetSug();
+  document.getElementById('street-input').value = label;
+  streetCenter = { lat, lng };
+
+  // Filter stations within 2 km of the street point, sorted by distance to street
+  const nearby = stations
+    .map(s => ({ ...s, dStreet: haversine(lat, lng, s.lat, s.lng) }))
+    .filter(s => s.dStreet <= 2)
+    .sort((a, b) => a.dStreet - b.dStreet);
+
+  streetFilter = nearby.length ? nearby.map(s => s.id) : null;
+
+  // Update table with street-distance sorting
+  renderTableStreet(lat, lng, nearby);
+
+  // Zoom map to street
+  if (map) {
+    map.setView([lat, lng], 15, { animate: true });
+    // Temp highlight circle
+    const ring = L.circle([lat, lng], {
+      radius: 2000, color: '#00e5a0', fillColor: '#00e5a0', fillOpacity: 0.05,
+      weight: 1.5, dashArray: '6 4'
+    }).addTo(map);
+    setTimeout(() => map.removeLayer(ring), 6000);
+  }
+
+  const infoEl = document.getElementById('street-info');
+  if (nearby.length) {
+    infoEl.textContent = nearby.length + ' kút / 2 km';
+    toast('📍 ' + nearby.length + ' benzinkút a(z) "' + label + '" közelében');
+  } else {
+    infoEl.textContent = '0 kút / 2 km';
+    toast('⚠️ Nincs kút 2 km-en belül');
+  }
+}
+
+function renderTableStreet(lat, lng, nearby) {
+  const tbody = document.getElementById('stb');
+  const favIds = LS.fav().map(f => String(f.id));
+  const cheap = nearby.length ? nearby.reduce((a, b) => a.price < b.price ? a : b) : null;
+
+  document.getElementById('sc').textContent = nearby.length + ' kút (szűrve)';
+
+  if (!nearby.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-i">⛽</div>Nincs benzinkút 2 km-en belül</div></td></tr>';
+    return;
+  }
+
+  const nav = s => 'https://www.google.com/maps/dir/?api=1&destination='+s.lat+','+s.lng+'&travelmode=driving';
+  tbody.innerHTML = nearby.map(s => {
+    const isc = cheap && s.id === cheap.id;
+    const isfav = favIds.includes(String(s.id));
+    const dStr = s.dStreet < 1 ? Math.round(s.dStreet * 1000) + ' m' : s.dStreet.toFixed(1) + ' km';
+    const delta = s.priceDelta || 0;
+    const deltaHtml = delta !== 0
+      ? '<span class="price-delta ' + (delta > 0 ? 'delta-up' : 'delta-down') + '">' + (delta > 0 ? '▲' : '▼') + Math.abs(delta) + '</span>'
+      : '<span class="price-delta"></span>';
+    return '<tr id="row-' + s.id + '" class="' + (isc ? 'best' : '') + (isfav ? ' fav-row' : '') + '" onclick="focusStation(\'' + s.id + '\')">' +
+      '<td><button class="fav-btn" onclick="event.stopPropagation();toggleFav(\'' + s.id + '\')" title="' + (isfav ? 'Eltávolítás' : 'Kedvenc') + '">' + (isfav ? '⭐' : '☆') + '</button></td>' +
+      '<td>' + s.name + (isc ? '<span class="tag">LEGJOBB</span>' : '') + (isfav ? '<span class="fav-tag">KEDVENC</span>' : '') + '<div class="addr-sub">' + (s.addr ? '(' + s.addr + ')' : '') + '</div></td>' +
+      '<td><span class="badge ' + BCLS[s.brand] + '">' + BEMOJI[s.brand] + ' ' + s.brand.toUpperCase() + '</span></td>' +
+      '<td id="pr-' + s.id + '" class="pr" data-price="' + s.price + '"><span class="val">' + s.price + '</span> <span class="pu">Ft/L</span>' + deltaHtml + '</td>' +
+      '<td class="hm" style="font-family:\'Space Mono\',monospace;font-size:.73rem;color:var(--accent)">📍 ' + dStr + '</td>' +
+      '<td><div class="acts">' +
+        '<button class="btn f sm" onclick="event.stopPropagation();openFill(\'' + s.id + '\')">⛽ Tankolok</button>' +
+        '<a class="btn n sm" href="' + nav(s) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">🗺 Útvonal</a>' +
+      '</div></td></tr>';
+  }).join('');
+}
+const HU_CITIES = ['Budapest','Debrecen','Miskolc','Pécs','Győr','Nyíregyháza','Kecskemét','Székesfehérvár','Szombathely','Szolnok','Tatabánya','Kaposvár','Érd','Veszprém','Zalaegerszeg','Eger','Sopron','Szeged','Dunaújváros','Mosonmagyaróvár','Dunakeszi','Hódmezővásárhely','Békéscsaba','Gödöllő','Nagykanizsa','Esztergom','Cegléd','Vác','Pápa','Ajka','Ózd','Szigetszentmiklós','Tiszaújváros','Budaörs','Gyöngyös','Hatvan','Baja','Salgótarján','Kazincbarcika','Siófok','Komárom','Vécs'];
+
+function onSearchInput() {
+  clearTimeout(searchTimeout);
+  const val = document.getElementById('city-input').value.trim();
+  if (val.length < 1) { hideSug(); return; }
+  searchTimeout = setTimeout(() => showSuggestions(val), 150);
+}
+
+function showSuggestions(val) {
+  const v = val.toLowerCase();
+  suggestResults = HU_CITIES.filter(c => c.toLowerCase().startsWith(v)).slice(0, 6);
+  const box = document.getElementById('sug-box');
+  if (!suggestResults.length) { hideSug(); return; }
+  box.innerHTML = suggestResults.map((c,i) =>
+    '<div class="sug-item" onclick="selectCity(\''+c+'\')">🏙 '+c+'</div>'
+  ).join('');
+  box.classList.add('show');
+}
+
+function hideSug() { document.getElementById('sug-box').classList.remove('show'); }
+
+function selectCity(name) {
+  document.getElementById('city-input').value = name;
+  hideSug();
+  doSearch();
+}
+
+function onSearchKey(e) {
+  if (e.key === 'Enter') { hideSug(); doSearch(); }
+  if (e.key === 'Escape') hideSug();
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) hideSug();
+});
+
+async function doSearch() {
+  const val = document.getElementById('city-input').value.trim();
+  if (!val) return;
+  hideSug();
+  showOv('🔍 ' + val + ' keresése...');
+
+  try {
+    const r = await fetch(
+      'https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(val + ', Magyarország') +
+      '&format=json&limit=1&countrycodes=hu',
+      { headers: { 'Accept-Language': 'hu' } }
+    );
+    const d = await r.json();
+    if (!d.length) { setMsg('❌ Nem találtuk: ' + val); return; }
+    const lat = parseFloat(d[0].lat);
+    const lng = parseFloat(d[0].lon);
+    userPos = { lat, lng };
+    LS.scity(val);
+    initMap(lat, lng);
+    await loadAndRender(lat, lng);
+    toast('✓ ' + val + ' betöltve');
+  } catch(e) {
+    setMsg('❌ Keresési hiba. Ellenőrizd a kapcsolatot!');
+    console.error(e);
+  }
+}
+
+// ═══════════════════════════════════════
+// LOAD & RENDER
+// ═══════════════════════════════════════
+async function loadAndRender(lat, lng) {
+  try {
+    setMsg('Benzinkutak lekérdezése (egész Mo.)...');
+    // Two-pass query: nodes get lat/lon directly, ways/relations get center computed
+    const q = '[out:json][timeout:90];(' +
+      'node["amenity"="fuel"](45.7,16.1,48.6,22.9);' +
+      'way["amenity"="fuel"](45.7,16.1,48.6,22.9);' +
+      'relation["amenity"="fuel"](45.7,16.1,48.6,22.9);' +
+      ');out center tags;';
+    // Try primary endpoint, then mirror on failure
+    let resp, data;
+    const endpoints = [
+      'https://overpass-api.de/api/interpreter',
+      'https://overpass.kumi.systems/api/interpreter',
+      'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+    ];
+    for (const ep of endpoints) {
+      try {
+        setMsg('Benzinkutak betöltése... (' + ep.split('/')[2] + ')');
+        resp = await fetch(ep + '?data=' + encodeURIComponent(q), { signal: AbortSignal.timeout(85000) });
+        if (resp.ok) { data = await resp.json(); break; }
+      } catch(err) { console.warn('Endpoint failed:', ep, err); }
+    }
+    if (!data) throw new Error('All Overpass endpoints failed');
+    setMsg(data.elements.length + ' kút feldolgozása...');
+
+    stations = data.elements.map(el => {
+      // nodes have lat/lon directly, ways/relations have center
+      const slat = el.lat ?? el.center?.lat ?? null;
+      const slng = el.lon ?? el.center?.lon ?? null;
+      if (slat === null || slng === null || isNaN(slat) || isNaN(slng)) return null;
+      const tags = el.tags || {};
+      const rawName = tags.name || '';
+      const brandName = tags.brand || tags.operator || '';
+      // Build display name: prefer specific name, fallback to brand
+      const name = rawName || brandName || 'Benzinkút';
+      const brand = getBrand(name, tags);
+      // Build address: try OSM addr tags first, then extract from name/ref
+      let addr = getAddr(tags);
+      if (!addr) {
+        // Try to extract road info from the station name itself
+        // e.g. "MOL M6" -> "M6", "Shell 67-es" -> "67-es út"
+        const highwayMatch = name.match(/(M\d+|[0-9]{1,3}[-\s]?(?:es|as|ös|ás|os)?)/);
+        if (highwayMatch) addr = highwayMatch[1] + (highwayMatch[1].match(/^M\d/) ? '' : ' út');
+      }
+      return {
+        id: el.id, name, brand,
+        addr,
+        lat: slat, lng: slng,
+        price: basePrice(brand, el.id),
+        priceDelta: 0,
+        d: haversine(lat, lng, slat, slng)
+      };
+    }).filter(Boolean).sort((a,b) => a.d - b.d);
+
+    toast('✓ ' + stations.length + ' kút betöltve');
+  } catch(e) {
+    console.warn('Overpass fallback:', e);
+    // Demo fallback
+    const demoOffsets = [
+      {id:'d1',name:'MOL Centrum',brand:'mol',dlat:.005,dlng:.008,addr:'Fő utca 12.'},
+      {id:'d2',name:'Shell Express',brand:'shell',dlat:-.007,dlng:.012,addr:'Kossuth tér 3.'},
+      {id:'d3',name:'OMV Autópálya',brand:'omv',dlat:.012,dlng:-.005,addr:'M6 autópálya'},
+      {id:'d4',name:'Avia Benzinkút',brand:'avia',dlat:-.003,dlng:-.010,addr:'Bajcsy út 44.'},
+      {id:'d5',name:'MOL M6',brand:'mol',dlat:.020,dlng:.020,addr:'M6 1. km'},
+      {id:'d6',name:'Shell Ring',brand:'shell',dlat:-.015,dlng:.018,addr:'Rákóczi út 88.'},
+      {id:'d7',name:'OMV Dél',brand:'omv',dlat:.025,dlng:-.015,addr:'Déli körút 5.'},
+      {id:'d8',name:'Lukoil',brand:'other',dlat:-.020,dlng:-.022,addr:'Ipar utca 1.'},
+      {id:'d9',name:'MOL Észak',brand:'mol',dlat:.030,dlng:.010,addr:'Északi út 77.'},
+      {id:'d10',name:'Circle K',brand:'other',dlat:-.025,dlng:.030,addr:'Szabadság tér 2.'},
+    ];
+    stations = demoOffsets.map(s => ({
+      id: s.id, name: s.name, brand: s.brand, addr: s.addr,
+      lat: lat+s.dlat, lng: lng+s.dlng,
+      price: basePrice(s.brand, s.id), priceDelta: 0,
+      d: haversine(lat, lng, lat+s.dlat, lng+s.dlng)
+    })).sort((a,b) => a.d-b.d);
+    toast('ℹ️ Demo adatok (offline mód)');
+  }
+
+  renderMarkers();
+  renderTable();
+  updateTicker();
+  updateLastUpdate();
+  hideOv();
+
+  // Start live price timer
+  if (priceTimer) clearInterval(priceTimer);
+  priceTimer = setInterval(tickPrices, 30000);
+}
+
+// ═══════════════════════════════════════
+// FAVORITES
+// ═══════════════════════════════════════
+function toggleFav(sid) {
+  const s = stations.find(x => String(x.id) === String(sid));
+  if (!s) return;
+  let favs = LS.fav();
+  const idx = favs.findIndex(f => String(f.id) === String(sid));
+  if (idx >= 0) {
+    favs.splice(idx, 1);
+    toast('☆ ' + s.name + ' eltávolítva a kedvencekből');
+  } else {
+    favs.push({ id: s.id, name: s.name, brand: s.brand, addr: s.addr, lat: s.lat, lng: s.lng, price: s.price, d: s.d });
+    toast('⭐ ' + s.name + ' hozzáadva a kedvencekhez');
+  }
+  LS.sfav(favs);
+  renderTable();
+  if (document.getElementById('t-fav').classList.contains('on')) renderFavTab();
+}
+
+function renderFavTab() {
+  const favs = LS.fav();
+  const sec = document.getElementById('fav-section');
+  if (!favs.length) {
+    sec.innerHTML = '<div class="fav-empty">Még nincs kedvenc kút.<br>A kútlistában kattints a ☆ gombra!</div>';
+    return;
+  }
+  sec.innerHTML = '<div class="fav-cards">' + favs.map(f => {
+    const nav = 'https://www.google.com/maps/dir/?api=1&destination='+f.lat+','+f.lng+'&travelmode=driving';
+    const live = stations.find(s => String(s.id) === String(f.id));
+    const price = live ? live.price : f.price;
+    const delta = live ? (live.priceDelta || 0) : 0;
+    const deltaHtml = delta !== 0 ? ' <span style="font-size:.7rem;color:'+(delta>0?'var(--red)':'var(--accent)')+';">'+(delta>0?'▲':'▼')+Math.abs(delta)+'</span>' : '';
+    return '<div class="fav-card">'+
+      '<button class="fav-card-del" onclick="toggleFav(\''+f.id+'\')">✕</button>'+
+      '<div class="fav-card-name">'+f.name+'</div>'+
+      '<div class="fav-card-addr">'+(f.addr||f.brand.toUpperCase())+'</div>'+
+      '<div class="fav-card-price">'+price+' Ft/L'+deltaHtml+'</div>'+
+      '<a class="fav-card-nav" href="'+nav+'" target="_blank" rel="noopener">🗺 Navigálás ide</a>'+
+    '</div>';
+  }).join('') + '</div>';
+}
+
+// ═══════════════════════════════════════
+// ALERTS
+// ═══════════════════════════════════════
+function addAlert() {
+  const name = document.getElementById('al-st').value.trim();
+  const thresh = parseInt(document.getElementById('al-pr').value);
+  if (!name) { toast('❌ Add meg a kút nevét!'); return; }
+  if (!thresh || thresh <= 0) { toast('❌ Add meg a küszöb árat!'); return; }
+  const alerts = LS.alrt();
+  if (alerts.find(a => a.name === name)) { toast('⚠️ Már van értesítő ehhez a kúthoz'); return; }
+  alerts.push({ name, thresh });
+  LS.salrt(alerts);
+  document.getElementById('al-st').value = '';
+  document.getElementById('al-pr').value = '';
+  renderAlertTab();
+  toast('🔔 Értesítő beállítva: ' + name + ' < ' + thresh + ' Ft/L');
+}
+
+function delAlert(i) {
+  const alerts = LS.alrt();
+  alerts.splice(i, 1);
+  LS.salrt(alerts);
+  renderAlertTab();
+  toast('🗑 Értesítő törölve');
+}
+
+function renderAlertTab() {
+  const alerts = LS.alrt();
+  const sec = document.getElementById('alert-section');
+  const empty = document.getElementById('alert-empty');
+  if (!alerts.length) {
+    sec.innerHTML = '<div class="empty" id="alert-empty"><div class="empty-i">🔔</div>Még nincs értesítő beállítva</div>';
+    return;
+  }
+  sec.innerHTML = alerts.map((a, i) => {
+    const s = stations.find(x => x.name.toLowerCase() === a.name.toLowerCase());
+    const curPrice = s ? s.price : null;
+    const active = curPrice !== null && curPrice <= a.thresh;
+    const statusHtml = curPrice !== null
+      ? (active ? '🔥 ' + curPrice + ' Ft/L (KÜSZÖB ALATT!)' : 'Jelenlegi: ' + curPrice + ' Ft/L')
+      : 'Kút nem található a betöltött adatokban';
+    return '<div class="alert-row">'+
+      '<div class="alert-info">'+
+        '<div class="alert-name">'+a.name+'</div>'+
+        '<div class="alert-thresh">Küszöb: '+a.thresh+' Ft/L</div>'+
+        '<div id="alrt-status-'+i+'" class="alert-status '+(active?'alert-active':'alert-inactive')+'">'+statusHtml+'</div>'+
+      '</div>'+
+      '<button class="btn f sm" onclick="delAlert('+i+')">🗑 Törlés</button>'+
+    '</div>';
+  }).join('');
+}
+
+// ═══════════════════════════════════════
+// FILL MODAL
+// ═══════════════════════════════════════
+function openFill(sid) {
+  fillSt = stations.find(s => String(s.id) === String(sid));
+  if (!fillSt) return;
+  document.getElementById('f-st').value = fillSt.name + (fillSt.addr ? ' ('+fillSt.addr+')' : '');
+  document.getElementById('f-pr').value = fillSt.price + ' Ft/L';
+  document.getElementById('f-li').value = '';
+  document.getElementById('f-co').value = '';
+  document.getElementById('fill-title').textContent = '⛽ ' + fillSt.name;
+  mopen('fill-modal');
+}
+
+function saveFill() {
+  const li = parseFloat(document.getElementById('f-li').value);
+  if (!li || li <= 0) { toast('❌ Add meg a liter mennyiséget!'); return; }
+  const co = parseFloat(document.getElementById('f-co').value) || Math.round(li * fillSt.price);
+  const log = LS.log();
+  log.unshift({ id: Date.now(), station: fillSt.name, brand: fillSt.brand, liters: li, cost: co, date: new Date().toLocaleString('hu-HU') });
+  LS.slog(log);
+  mclose('fill-modal');
+  toast('✓ Tankolás rögzítve!');
+  renderLogUI();
+}
+
+// ═══════════════════════════════════════
+// LOG
+// ═══════════════════════════════════════
+function addLog() {
+  const st = document.getElementById('l-st').value.trim();
+  const li = parseFloat(document.getElementById('l-li').value);
+  const co = parseFloat(document.getElementById('l-co').value);
+  if (!st) { toast('❌ Add meg a kút nevét!'); return; }
+  if (!li || li <= 0) { toast('❌ Add meg a litert!'); return; }
+  if (!co || co <= 0) { toast('❌ Add meg az összeget!'); return; }
+  const log = LS.log();
+  log.unshift({ id: Date.now(), station: st, brand: 'other', liters: li, cost: co, date: new Date().toLocaleString('hu-HU') });
+  LS.slog(log);
+  ['l-st','l-li','l-co'].forEach(id => document.getElementById(id).value = '');
+  renderLogUI();
+  toast('✓ Rögzítve!');
+}
+
+function delLog(id) { LS.slog(LS.log().filter(e => e.id !== id)); renderLogUI(); toast('🗑 Törölve'); }
+
+function renderLogUI() {
+  const log = LS.log();
+  const tc = log.reduce((s,e) => s+e.cost, 0);
+  const tl = log.reduce((s,e) => s+e.liters, 0);
+  document.getElementById('s-cnt').textContent = log.length;
+  document.getElementById('s-lit').textContent = tl.toFixed(1) + ' L';
+  document.getElementById('s-cost').textContent = tc.toLocaleString('hu-HU') + ' Ft';
+  const list = document.getElementById('log-list');
+  if (!log.length) { list.innerHTML = '<div class="empty"><div class="empty-i">📋</div>Még nincs tankolási bejegyzés</div>'; return; }
+  list.innerHTML = log.map(e =>
+    '<div class="log-row">'+
+      '<div class="log-info"><div class="log-name">'+e.station+'</div><div class="log-date">'+e.date+'</div></div>'+
+      '<div class="log-meta"><div class="log-l">'+e.liters.toFixed(1)+' L</div><div class="log-c">'+e.cost.toLocaleString('hu-HU')+' Ft</div></div>'+
+      '<button class="log-del" onclick="delLog('+e.id+')">✕</button>'+
+    '</div>'
+  ).join('');
+}
+
+// ═══════════════════════════════════════
+// BARCODES
+// ═══════════════════════════════════════
+function uploadBC(ev) {
+  const f = ev.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = e => { const b = LS.bc(); b.push({ id: Date.now(), name: f.name.replace(/\.[^/.]+$/,''), data: e.target.result }); LS.sbc(b); renderBCUI(); toast('✓ Kód feltöltve!'); };
+  rd.readAsDataURL(f); ev.target.value = '';
+}
+function delBC(id) { LS.sbc(LS.bc().filter(b => b.id !== id)); renderBCUI(); toast('🗑 Törölve'); }
+function openBCModal(id) { const b = LS.bc().find(b => b.id === id); if (!b) return; document.getElementById('img-src').src = b.data; document.getElementById('img-title').textContent = b.name; mopen('img-modal'); }
+function renderBCUI() {
+  const bcs = LS.bc();
+  document.getElementById('bc-grid').innerHTML =
+    '<div class="upload-z" onclick="document.getElementById(\'bc-up\').click()"><div style="font-size:1.4rem">+</div><span>Kód hozzáadása</span></div>' +
+    bcs.map(b =>
+      '<div class="bc-card" onclick="openBCModal('+b.id+')">' +
+        '<img class="bc-img" src="'+b.data+'" alt="'+b.name+'">' +
+        '<div class="bc-name-wrap" onclick="event.stopPropagation()">' +
+          '<span class="bc-name" id="bcn-'+b.id+'" ondblclick="startRename('+b.id+')" title="Dupla kattintás a névszerkesztéshez">'+b.name+'</span>' +
+          '<input class="bc-name-input" id="bci-'+b.id+'" value="'+b.name+'" onblur="finishRename('+b.id+')" onkeydown="bcKeyDown(event,'+b.id+')">' +
+        '</div>' +
+        '<div class="bc-edit-hint">✏️ dupla kattintás = névszerkesztés</div>' +
+        '<button class="bc-del" onclick="event.stopPropagation();delBC('+b.id+')">✕</button>' +
+      '</div>'
+    ).join('');
+}
+
+function startRename(id) {
+  const nameEl = document.getElementById('bcn-'+id);
+  const inputEl = document.getElementById('bci-'+id);
+  nameEl.classList.add('editing');
+  inputEl.classList.add('editing');
+  inputEl.focus();
+  inputEl.select();
+}
+
+function finishRename(id) {
+  const inputEl = document.getElementById('bci-'+id);
+  const nameEl = document.getElementById('bcn-'+id);
+  const newName = inputEl.value.trim() || nameEl.textContent;
+  inputEl.value = newName;
+  nameEl.textContent = newName;
+  nameEl.classList.remove('editing');
+  inputEl.classList.remove('editing');
+  const bcs = LS.bc();
+  const b = bcs.find(b => b.id === id);
+  if (b && b.name !== newName) {
+    b.name = newName;
+    LS.sbc(bcs);
+    toast('✏️ Név módosítva: ' + newName);
+  }
+}
+
+function bcKeyDown(e, id) {
+  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('bci-'+id).blur(); }
+  if (e.key === 'Escape') {
+    const b = LS.bc().find(b => b.id === id);
+    if (b) document.getElementById('bci-'+id).value = b.name;
+    document.getElementById('bci-'+id).blur();
+  }
+}
+
+// ═══════════════════════════════════════
+// GPS LOCATION
+// ═══════════════════════════════════════
+let accuracyCircle = null;
+
+function locateMe() {
+  if (!navigator.geolocation) { toast('❌ GPS nem elérhető'); return; }
+  const btn = document.getElementById('gps-btn');
+  btn.classList.remove('active');
+  btn.classList.add('loading');
+  btn.innerHTML = '⏳ Helymeghatározás...';
+  showOv('📍 GPS helymeghatározás...');
+
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const acc = Math.round(pos.coords.accuracy);
+
+      userPos = { lat, lng, acc };
+      btn.classList.remove('loading');
+      btn.classList.add('active');
+      btn.innerHTML = '📍 GPS <span style="font-size:.65rem;opacity:.8">±' + acc + 'm</span>';
+
+      document.getElementById('city-input').value = '📍 GPS helyszín';
+      LS.scity('__gps__');
+
+      initMap(lat, lng);
+      toast('📍 GPS fix — ±' + acc + ' m');
+      await loadAndRender(lat, lng);
+    },
+    err => {
+      btn.classList.remove('loading');
+      btn.innerHTML = '📍 Helyem';
+      hideOv();
+      setMsg('Keress rá egy városra...');
+      const msgs = {
+        1: '❌ Engedélyezd a helymeghatározást!',
+        2: '❌ GPS jel nem érhető el.',
+        3: '❌ GPS időtúllépés — próbáld újra!'
+      };
+      toast(msgs[err.code] || '❌ GPS hiba');
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
+// ═══════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════
+window.addEventListener('load', () => {
+  renderLogUI();
+  renderBCUI();
+  renderFavTab();
+  renderAlertTab();
+  // Restore last searched city — but never re-fire a GPS session as a city search
+  const lastCity = LS.city();
+  if (lastCity && lastCity !== '__gps__') {
+    document.getElementById('city-input').value = lastCity;
+    doSearch();
+  }
+});
+</script>
+</body>
+</html>
